@@ -97,7 +97,7 @@ class MainActivity : Activity() {
     }
 
     private fun openAccessibility() {
-        val direct = Intent(Settings.ACTION_ACCESSIBILITY_DETAILS_SETTINGS)
+        val direct = Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
             .setData(Uri.parse("package:$packageName"))
         runCatching { startActivity(direct) }.onFailure {
             runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
