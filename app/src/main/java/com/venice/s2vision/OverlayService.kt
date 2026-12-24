@@ -141,23 +141,23 @@ class OverlayService : Service() {
             val found = Vision.detect(
                 bmp,
                 prefs.getInt("minArea", 400).toDouble(),
-                prefs.getInt("hMin", 0),
-                prefs.getInt("hMax", 180),
+                prefs.getInt("hMin", 5),
+                prefs.getInt("hMax", 25),
                 prefs.getInt("sMin", 120),
-                prefs.getInt("vMin", 90)
+                prefs.getInt("vMin", 80)
             )
             bmp.recycle()
             frames++
 
             boxes = found.map { it to now }
             if (prefs.getBoolean("triggerOn", false) && found.isNotEmpty()) {
-                val cd = prefs.getInt("triggerCooldown", 60).toLong()
+                val cd = prefs.getInt("triggerCooldown", 80).toLong()
                 if (now - lastTap > cd) {
                     val cx = imgW / 2f
                     val cy = imgH / 2f
-                    val rad = prefs.getInt("triggerRadius", 70).toFloat()
-                    val fx = imgW * prefs.getInt("fireX", 86) / 100f
-                    val fy = imgH * prefs.getInt("fireY", 78) / 100f
+                    val rad = prefs.getInt("triggerRadius", 120).toFloat()
+                    val fx = imgW * prefs.getInt("fireX", 22) / 100f
+                    val fy = imgH * prefs.getInt("fireY", 22) / 100f
                     for (b in found) {
                         val dx = b.cx - cx
                         val dy = b.cy - cy
@@ -326,13 +326,35 @@ class OverlayService : Service() {
             esp?.invalidate()
         })
         box.addView(slider("Мин. площадь", "minArea", 100, 5000, 400) { })
-        box.addView(slider("Оттенок", "hMax", 1, 180, 180) { })
+        box.addView(slider("H max", "hMax", 1, 180, 25) { })
+        box.addView(slider("H min", "hMin", 0, 180, 5) { })
+        box.addView(slider("S min", "sMin", 0, 255, 120) { })
+        box.addView(slider("V min", "vMin", 0, 255, 80) { })
+        box.addView(TextView(this).apply {
+            text = "Пресет: T (оранж)"
+            setTextColor(0xFF38E0A0.toInt())
+            textSize = 13f
+            setPadding(0, 8, 0, 0)
+            setOnClickListener {
+                prefs.edit().putInt("hMin", 5).putInt("hMax", 25)
+                    .putInt("sMin", 120).putInt("vMin", 80).apply()
+            }
+        })
+        box.addView(TextView(this).apply {
+            text = "Пресет: CT (синий)"
+            setTextColor(0xFF38E0A0.toInt())
+            textSize = 13f
+            setOnClickListener {
+                prefs.edit().putInt("hMin", 90).putInt("hMax", 130)
+                    .putInt("sMin", 100).putInt("vMin", 60).apply()
+            }
+        })
 
         box.addView(toggle("Триггер", "triggerOn", false) { })
-        box.addView(slider("Огонь X%", "fireX", 0, 100, 86) { })
-        box.addView(slider("Огонь Y%", "fireY", 0, 100, 78) { })
-        box.addView(slider("Радиус цели", "triggerRadius", 20, 300, 70) { })
-        box.addView(slider("Кулдаун мс", "triggerCooldown", 20, 300, 60) { })
+        box.addView(slider("Огонь X%", "fireX", 0, 100, 22) { })
+        box.addView(slider("Огонь Y%", "fireY", 0, 100, 22) { })
+        box.addView(slider("Радиус цели", "triggerRadius", 20, 300, 120) { })
+        box.addView(slider("Кулдаун мс", "triggerCooldown", 20, 300, 80) { })
 
         box.addView(TextView(this).apply {
             text = "Скрыть"
