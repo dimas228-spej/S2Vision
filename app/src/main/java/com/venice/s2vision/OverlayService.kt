@@ -61,6 +61,7 @@ class OverlayService : Service() {
     private var frameHandler: Handler? = null
 
     private var lastFrame = 0L
+    private var lastTap = 0L
     private var frames = 0L
     private var boxes: List<Pair<Vision.Box, Long>> = emptyList()
 
@@ -149,6 +150,25 @@ class OverlayService : Service() {
             frames++
 
             boxes = found.map { it to now }
+            if (prefs.getBoolean("triggerOn", false) && found.isNotEmpty()) {
+                val cd = prefs.getInt("triggerCooldown", 60).toLong()
+                if (now - lastTap > cd) {
+                    val cx = imgW / 2f
+                    val cy = imgH / 2f
+                    val rad = prefs.getInt("triggerRadius", 70).toFloat()
+                    val fx = imgW * prefs.getInt("fireX", 86) / 100f
+                    val fy = imgH * prefs.getInt("fireY", 78) / 100f
+                    for (b in found) {
+                        val dx = b.cx - cx
+                        val dy = b.cy - cy
+                        if (dx * dx + dy * dy <= rad * rad) {
+                            S2Accessibility.tap(fx, fy)
+                            lastTap = now
+                            break
+                        }
+                    }
+                }
+            }
             main.post { esp?.invalidate() }
         } catch (_: Throwable) {
         } finally {
@@ -307,6 +327,12 @@ class OverlayService : Service() {
         })
         box.addView(slider("Мин. площадь", "minArea", 100, 5000, 400) { })
         box.addView(slider("Оттенок", "hMax", 1, 180, 180) { })
+
+        box.addView(toggle("Триггер", "triggerOn", false) { })
+        box.addView(slider("Огонь X%", "fireX", 0, 100, 86) { })
+        box.addView(slider("Огонь Y%", "fireY", 0, 100, 78) { })
+        box.addView(slider("Радиус цели", "triggerRadius", 20, 300, 70) { })
+        box.addView(slider("Кулдаун мс", "triggerCooldown", 20, 300, 60) { })
 
         box.addView(TextView(this).apply {
             text = "Скрыть"
