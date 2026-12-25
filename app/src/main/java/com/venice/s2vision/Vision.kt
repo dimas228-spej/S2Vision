@@ -43,18 +43,19 @@ object Vision {
     fun detectPersons(bmp: Bitmap): List<Box> {
         val n = net ?: return emptyList()
         val raw = ArrayList<Box>()
-        val rgba = Mat(); val rgb = Mat(); val small = Mat(); val fwd = Mat()
+        val rgba = Mat(); val rgb = Mat(); val small = Mat()
         var blob: Mat? = null
+        var fwd: Mat? = null
         try {
             Utils.bitmapToMat(bmp, rgba)
             Imgproc.cvtColor(rgba, rgb, Imgproc.COLOR_RGBA2RGB)
             Imgproc.resize(rgb, small, Size(640.0, 640.0))
             blob = Dnn.blobFromImage(small, 1.0 / 255.0, Size(640.0, 640.0), Scalar(0.0, 0.0, 0.0))
             n.setInput(blob!!)
-            n.forward(fwd)
+            fwd = n.forward("")
             val sx = bmp.width / 640f
             val sy = bmp.height / 640f
-            val r = fwd.rows(); val c = fwd.cols()
+            val r = fwd!!.rows(); val c = fwd.cols()
             val conf = 0.25f
             if (r < c) {
                 for (i in 0 until c) {
@@ -81,7 +82,7 @@ object Vision {
             }
         } catch (_: Throwable) {
         } finally {
-            runCatching { rgba.release(); rgb.release(); small.release(); blob?.release(); fwd.release() }
+            runCatching { rgba.release(); rgb.release(); small.release(); blob?.release(); fwd?.release() }
         }
         if (raw.isEmpty()) return emptyList()
         raw.sortByDescending { it.score }
