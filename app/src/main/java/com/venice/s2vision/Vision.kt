@@ -49,7 +49,7 @@ object Vision {
             Utils.bitmapToMat(bmp, rgba)
             Imgproc.cvtColor(rgba, rgb, Imgproc.COLOR_RGBA2RGB)
             Imgproc.resize(rgb, small, Size(640.0, 640.0))
-            blob = Dnn.blobFromImage(small, 1.0 / 255.0, Size(640.0, 640.0), Scalar(0.0, 0.0, 0.0), false, false)
+            blob = Dnn.blobFromImage(small, 1.0 / 255.0, Size(640.0, 640.0), Scalar(0.0, 0.0, 0.0))
             n.setInput(blob!!)
             n.forward(fwd)
             val sx = bmp.width / 640f
