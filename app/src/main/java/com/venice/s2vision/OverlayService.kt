@@ -94,7 +94,7 @@ class OverlayService : Service() {
 
         val needProj = projection == null && rc != -1 && data != null
         if (needProj) foregroundProj() else foreground()
-        if (needProj) startCapture(rc, data)
+        if (needProj) startCapture(rc, data!!)
         return START_STICKY
     }
 
