@@ -67,6 +67,7 @@ class OverlayService : Service() {
     private var dbgFrames = 0L
     private var dbgBoxes = 0
     private var dbgTaps = 0
+    private var errMsg = ""
     private var frames = 0L
     private var boxes: List<Pair<Vision.Box, Long>> = emptyList()
 
@@ -93,6 +94,7 @@ class OverlayService : Service() {
             @Suppress("DEPRECATION") intent?.getParcelableExtra(EXTRA_DATA)
 
         val needProj = projection == null && rc != -1 && data != null
+        if (!needProj && projection == null) errMsg = "no proj rc=$rc d=${data != null}"
         if (needProj) foregroundProj() else foreground()
         if (needProj) startCapture(rc, data!!)
         return START_STICKY
@@ -102,8 +104,10 @@ class OverlayService : Service() {
 
     private fun startCapture(rc: Int, data: Intent) {
         val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        val p = runCatching { mpm.getMediaProjection(rc, data) }.onFailure { android.util.Log.d("S2V", "getMP fail: $it") }.getOrNull() ?: return
-        android.util.Log.d("S2V", "projection OK")
+        val p = runCatching { mpm.getMediaProjection(rc, data) }
+            .onFailure { errMsg = "getMP: ${it.javaClass.simpleName}: ${it.message?.take(40)}" }
+            .getOrNull()
+        if (p == null) { errMsg = errMsg.ifEmpty { "getMP null" }; return }
         projection = p
         p.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() { stopCapture() }
@@ -144,6 +148,7 @@ class OverlayService : Service() {
             if (now - lastFrame < prefs.getInt("interval", 60)) return
             lastFrame = now
 
+            frames++
             val bmp = toBitmap(img)
             val found = Vision.detect(
                 bmp,
@@ -154,13 +159,12 @@ class OverlayService : Service() {
                 prefs.getInt("vMin", 80)
             )
             bmp.recycle()
-            frames++
 
             boxes = found.map { it to now }
             dbgFrames = frames
             dbgBoxes = found.size
             main.post {
-                statusView?.text = "f=$dbgFrames b=$dbgBoxes taps=$dbgTaps img=${imgW}x${imgH}"
+                statusView?.text = "f=$dbgFrames b=$dbgBoxes taps=$dbgTaps img=${imgW}x${imgH} $errMsg"
             }
             if (now - lastDiag > 1000) {
                 lastDiag = now
@@ -187,7 +191,9 @@ class OverlayService : Service() {
                 }
             }
             main.post { esp?.invalidate() }
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            errMsg = "err: ${t.javaClass.simpleName}: ${t.message?.take(40)}"
+            main.post { statusView?.text = "f=$dbgFrames b=$dbgBoxes taps=$dbgTaps $errMsg" }
         } finally {
             img.close()
         }
@@ -360,7 +366,7 @@ class OverlayService : Service() {
         })
 
         val st = TextView(this).apply {
-            text = "f=$dbgFrames b=$dbgBoxes taps=$dbgTaps"
+            text = "f=$dbgFrames b=$dbgBoxes taps=$dbgTaps $errMsg"
             setTextColor(0xFFB8C4C0.toInt())
             textSize = 12f
         }
