@@ -25,6 +25,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.Gravity
+import android.view.Surface
 import android.view.View
 import android.view.WindowManager
 import android.widget.CompoundButton
@@ -84,6 +85,7 @@ class OverlayService : Service() {
         val ok = runCatching { System.loadLibrary("opencv_java4") }.isSuccess ||
                 runCatching { org.opencv.android.OpenCVLoader.initDebug() }.getOrDefault(false)
         if (!ok) stopSelf()
+        Vision.init(applicationContext)
 
         // addEsp() отключён — ESP-оверлей убран
         addLogo()
@@ -126,8 +128,16 @@ class OverlayService : Service() {
         val m = DisplayMetrics()
         @Suppress("DEPRECATION")
         wm.defaultDisplay.getRealMetrics(m)
-        imgW = m.widthPixels
-        imgH = m.heightPixels
+        val rot = wm.defaultDisplay.rotation
+        val w0 = m.widthPixels
+        val h0 = m.heightPixels
+        if (rot == Surface.ROTATION_90 || rot == Surface.ROTATION_270) {
+            imgW = maxOf(w0, h0)
+            imgH = minOf(w0, h0)
+        } else {
+            imgW = minOf(w0, h0)
+            imgH = maxOf(w0, h0)
+        }
 
         if (imgThread == null) {
             imgThread = HandlerThread("s2v-frames").also { it.start() }
@@ -157,14 +167,11 @@ class OverlayService : Service() {
 
             frames++
             val bmp = toBitmap(img)
-            val found = Vision.detect(
-                bmp,
-                prefs.getInt("minArea", 400).toDouble(),
-                prefs.getInt("hMin", 5),
-                prefs.getInt("hMax", 25),
-                prefs.getInt("sMin", 120),
-                prefs.getInt("vMin", 80)
-            )
+            val found = Vision.detectPersons(bmp).ifEmpty {
+                Vision.detect(bmp, prefs.getInt("minArea", 400).toDouble(),
+                    prefs.getInt("hMin", 0), prefs.getInt("hMax", 10),
+                    prefs.getInt("sMin", 140), prefs.getInt("vMin", 70))
+            }
             bmp.recycle()
 
             boxes = found.map { it to now }
