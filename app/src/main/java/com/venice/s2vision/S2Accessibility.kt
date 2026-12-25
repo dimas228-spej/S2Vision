@@ -7,8 +7,6 @@ import android.accessibilityservice.AccessibilityService.GestureResultCallback
 import android.content.Context
 import android.content.Intent
 import android.graphics.Path
-import android.os.Handler
-import android.os.Looper
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
@@ -18,16 +16,13 @@ class S2Accessibility : AccessibilityService() {
     companion object {
         @Volatile
         private var inst: S2Accessibility? = null
-        private val main = Handler(Looper.getMainLooper())
 
         fun enabled(ctx: Context): Boolean {
             if (inst != null) return true
-
             val am = ctx.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
             val listed = am?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
                 ?.any { it.resolveInfo?.serviceInfo?.packageName == ctx.packageName }
             if (listed == true) return true
-
             val flat = Settings.Secure.getString(
                 ctx.contentResolver,
                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
@@ -82,6 +77,7 @@ class S2Accessibility : AccessibilityService() {
                 s.dispatchGesture(g, null, null)
             } catch (t: Throwable) {}
         }
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
