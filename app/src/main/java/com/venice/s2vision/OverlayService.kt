@@ -125,19 +125,14 @@ class OverlayService : Service() {
 
     @SuppressLint("WrongConstant")
     private fun buildDisplay(p: MediaProjection) {
+      try {
         val m = DisplayMetrics()
         @Suppress("DEPRECATION")
         wm.defaultDisplay.getRealMetrics(m)
-        val rot = wm.defaultDisplay.rotation
         val w0 = m.widthPixels
         val h0 = m.heightPixels
-        if (rot == Surface.ROTATION_90 || rot == Surface.ROTATION_270) {
-            imgW = maxOf(w0, h0)
-            imgH = minOf(w0, h0)
-        } else {
-            imgW = minOf(w0, h0)
-            imgH = maxOf(w0, h0)
-        }
+        imgW = maxOf(w0, h0)
+        imgH = minOf(w0, h0)
 
         if (imgThread == null) {
             imgThread = HandlerThread("s2v-frames").also { it.start() }
@@ -155,6 +150,7 @@ class OverlayService : Service() {
             r.surface, null, frameHandler
         )
 
+      } catch (t: Throwable) { errMsg = "bd: ${t.javaClass.simpleName}" }
     }
 
     private fun onFrame(r: ImageReader) {
@@ -516,10 +512,8 @@ class OverlayService : Service() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        val p = projection ?: return
-        teardownDisplay()
-        boxes = emptyList()
-        buildDisplay(p)
+        // VirtualDisplay уже ландшафтный, пересоздавать нельзя — projection занята
+        runCatching { main.post { statusView?.text = "rot-change ok f=$dbgFrames b=$dbgBoxes" } }
     }
 
     override fun onDestroy() {
