@@ -175,25 +175,29 @@ class OverlayService : Service() {
                 lastDiag = now
                 android.util.Log.d("S2V", "frame boxes=${found.size} img=${imgW}x${imgH}")
             }
-            if (prefs.getBoolean("triggerOn", false) && found.isNotEmpty()) {
-                val cd = prefs.getInt("triggerCooldown", 120).toLong()
-                if (now - lastTap > cd) {
-                    val cx = imgW / 2f
-                    val cy = imgH / 2f
-                    val rad = prefs.getInt("triggerRadius", 300).toFloat()
-                    val fx = imgW * prefs.getInt("fireX", 27) / 100f
-                    val fy = imgH * prefs.getInt("fireY", 22) / 100f
-                    for (b in found) {
-                        val dx = b.cx - cx
-                        val dy = b.cy - cy
-                        if (dx * dx + dy * dy <= rad * rad) {
-                            android.util.Log.d("S2V", "TRIGGER tap at ${fx.toInt()},${fy.toInt()} box=${b.cx.toInt()},${b.cy.toInt()} bbox=${b.l.toInt()}-${b.r.toInt()}")
-                            fireTap(fx, fy)
-                            lastTap = now
-                            break
+            try {
+                if (prefs.getBoolean("triggerOn", false) && found.isNotEmpty()) {
+                    val cd = prefs.getInt("triggerCooldown", 120).toLong()
+                    if (now - lastTap > cd) {
+                        val cx = imgW / 2f
+                        val cy = imgH / 2f
+                        val rad = prefs.getInt("triggerRadius", 300).toFloat()
+                        val fx = imgW * prefs.getInt("fireX", 27) / 100f
+                        val fy = imgH * prefs.getInt("fireY", 22) / 100f
+                        for (b in found) {
+                            val dx = b.cx - cx
+                            val dy = b.cy - cy
+                            if (dx * dx + dy * dy <= rad * rad) {
+                                android.util.Log.d("S2V", "TRIGGER tap at ${fx.toInt()},${fy.toInt()} box=${b.cx.toInt()},${b.cy.toInt()} bbox=${b.l.toInt()}-${b.r.toInt()}")
+                                fireTap(fx, fy)
+                                lastTap = now
+                                break
+                            }
                         }
                     }
                 }
+            } catch (t: Throwable) {
+                errMsg = "trigErr: ${t.javaClass.simpleName}"
             }
             main.post { esp?.invalidate() }
         } catch (t: Throwable) {
@@ -326,10 +330,15 @@ class OverlayService : Service() {
         else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
 
     private fun fireTap(x: Float, y: Float) {
-        dbgTaps++
-        if (S2Accessibility.tap(x, y)) return
-        TouchAccessibility.instance?.tap(x, y)
-        main.post { statusView?.text = "f=$dbgFrames b=$dbgBoxes taps=$dbgTaps (fallback)" }
+        try {
+            dbgTaps++
+            S2Accessibility.tap(x, y)
+            main.post {
+                try { statusView?.text = "f=$dbgFrames b=$dbgBoxes taps=$dbgTaps" } catch (_: Throwable) {}
+            }
+        } catch (t: Throwable) {
+            errMsg = "tapErr: ${t.javaClass.simpleName}: ${t.message?.take(30)}"
+        }
     }
 
     private fun toggleMenu() {
