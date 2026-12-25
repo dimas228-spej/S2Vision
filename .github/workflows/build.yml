@@ -12,13 +12,7 @@ jobs:
       - name: Download YOLO model
         run: |
           mkdir -p app/src/main/assets
-          for u in \
-            https://huggingface.co/Xenova/yolov8n/resolve/main/onnx/model.onnx \
-            https://huggingface.co/onnx-community/yolov8n/resolve/main/onnx/model.onnx \
-            https://github.com/ultralytics/assets/releases/download/v8.2.0/yolov8n.onnx; do
-            echo "try $u"
-            curl -fL --retry 3 -o app/src/main/assets/yolov8n.onnx "$u" && break
-          done
+          curl -fL --retry 3 -o app/src/main/assets/yolov8n.onnx "https://huggingface.co/Kalray/yolov8/resolve/main/yolov8n.onnx?download=true"
           ls -la app/src/main/assets/yolov8n.onnx
           test -s app/src/main/assets/yolov8n.onnx
       - uses: gradle/actions/setup-gradle@v4
