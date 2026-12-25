@@ -62,6 +62,7 @@ class OverlayService : Service() {
 
     private var lastFrame = 0L
     private var lastTap = 0L
+    private var lastDiag = 0L
     private var frames = 0L
     private var boxes: List<Pair<Vision.Box, Long>> = emptyList()
 
@@ -150,6 +151,10 @@ class OverlayService : Service() {
             frames++
 
             boxes = found.map { it to now }
+            if (now - lastDiag > 1000) {
+                lastDiag = now
+                android.util.Log.d("S2V", "frame boxes=${found.size} img=${imgW}x${imgH}")
+            }
             if (prefs.getBoolean("triggerOn", false) && found.isNotEmpty()) {
                 val cd = prefs.getInt("triggerCooldown", 120).toLong()
                 if (now - lastTap > cd) {
@@ -162,7 +167,7 @@ class OverlayService : Service() {
                         val dx = b.cx - cx
                         val dy = b.cy - cy
                         if (dx * dx + dy * dy <= rad * rad) {
-                            android.util.Log.d("S2V", "TRIGGER tap at ${fx.toInt()},${fy.toInt()} box=${b.cx.toInt()},${b.cy.toInt()}")
+                            android.util.Log.d("S2V", "TRIGGER tap at ${fx.toInt()},${fy.toInt()} box=${b.cx.toInt()},${b.cy.toInt()} bbox=${b.l.toInt()}-${b.r.toInt()}")
                             S2Accessibility.tap(fx, fy)
                             lastTap = now
                             break
@@ -316,7 +321,7 @@ class OverlayService : Service() {
             setPadding(0, 0, 0, 14)
         })
 
-        box.addView(toggle("ESP (рамки)", "espOn", false) { on ->
+        box.addView(toggle("ESP (рамки)", "espOn", true) { on ->
             esp?.visibility = if (on) View.VISIBLE else View.GONE
         })
         box.addView(toggle("Линии до центра", "lines", true) { on ->

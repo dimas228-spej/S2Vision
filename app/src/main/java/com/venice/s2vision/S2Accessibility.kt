@@ -41,7 +41,16 @@ class S2Accessibility : AccessibilityService() {
                 val g = GestureDescription.Builder()
                     .addStroke(GestureDescription.StrokeDescription(path, 0, 40))
                     .build()
-                runCatching { s.dispatchGesture(g, null, null) }
+                val cb = object : AccessibilityService.GestureResultCallback() {
+                    override fun onCompleted(d: GestureDescription?) {
+                        android.util.Log.d("S2V", "tap OK ${x.toInt()},${y.toInt()}")
+                    }
+                    override fun onCancelled(d: GestureDescription?) {
+                        android.util.Log.d("S2V", "tap CANCELLED")
+                    }
+                }
+                runCatching { s.dispatchGesture(g, cb, null) }
+                    .onFailure { android.util.Log.d("S2V", "tap ERR: $it") }
             }
         }
     }
