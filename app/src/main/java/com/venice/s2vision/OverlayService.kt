@@ -38,6 +38,8 @@ class OverlayService : Service() {
     companion object {
         const val EXTRA_RESULT_CODE = "rc"
         const val EXTRA_DATA = "data"
+        @Volatile var savedRc = -1
+        @Volatile var savedData: Intent? = null
         private const val CH = "s2v"
         private const val NID = 0x52
     }
@@ -87,16 +89,20 @@ class OverlayService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val rc = intent?.getIntExtra(EXTRA_RESULT_CODE, -1) ?: -1
-        val data = if (Build.VERSION.SDK_INT >= 33)
+        var rc = intent?.getIntExtra(EXTRA_RESULT_CODE, -1) ?: -1
+        var data = if (Build.VERSION.SDK_INT >= 33)
             intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java)
         else
             @Suppress("DEPRECATION") intent?.getParcelableExtra(EXTRA_DATA)
+        if (rc != -1 && data != null) { savedRc = rc; savedData = data }
+        if (rc == -1) rc = savedRc
+        if (data == null) data = savedData
 
         val needProj = projection == null && rc != -1 && data != null
-        if (!needProj && projection == null) errMsg = "no proj rc=$rc d=${data != null}"
         if (needProj) foregroundProj() else foreground()
         if (needProj) startCapture(rc, data!!)
+        else errMsg = "no proj rc=$rc d=${data != null}"
+        main.post { statusView?.text = "f=$dbgFrames b=$dbgBoxes taps=$dbgTaps $errMsg" }
         return START_STICKY
     }
 
