@@ -94,14 +94,13 @@ class OverlayService : Service() {
             intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java)
         else
             @Suppress("DEPRECATION") intent?.getParcelableExtra(EXTRA_DATA)
-        if (rc != -1 && data != null) { savedRc = rc; savedData = data }
-        if (rc == -1) rc = savedRc
-        if (data == null) data = savedData
+        if (data != null) { savedRc = rc; savedData = data }
+        if (data == null) { rc = savedRc; data = savedData }
 
-        val needProj = projection == null && rc != -1 && data != null
+        val needProj = projection == null && data != null
         if (needProj) foregroundProj() else foreground()
         if (needProj) startCapture(rc, data!!)
-        else errMsg = "no proj rc=$rc d=${data != null}"
+        else errMsg = "no proj d=${data != null}"
         main.post { statusView?.text = "f=$dbgFrames b=$dbgBoxes taps=$dbgTaps $errMsg" }
         return START_STICKY
     }
