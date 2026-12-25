@@ -63,6 +63,7 @@ class OverlayService : Service() {
     private var frameHandler: Handler? = null
 
     private var lastFrame = 0L
+    @Volatile private var capturing = false
     private var lastTap = 0L
     private var lastDiag = 0L
     private var statusView: TextView? = null
@@ -84,7 +85,7 @@ class OverlayService : Service() {
                 runCatching { org.opencv.android.OpenCVLoader.initDebug() }.getOrDefault(false)
         if (!ok) stopSelf()
 
-        addEsp()
+        // addEsp() отключён — ESP-оверлей убран
         addLogo()
     }
 
@@ -137,16 +138,17 @@ class OverlayService : Service() {
         reader = r
         r.setOnImageAvailableListener({ onFrame(it) }, frameHandler)
 
+        capturing = true
         display = p.createVirtualDisplay(
             "s2v", imgW, imgH, m.densityDpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
             r.surface, null, frameHandler
         )
 
-        main.post { esp?.let { it.imgW = imgW; it.imgH = imgH; it.invalidate() } }
     }
 
     private fun onFrame(r: ImageReader) {
+        if (!capturing || projection == null) return
         val img = runCatching { r.acquireLatestImage() }.getOrNull() ?: return
         try {
             val now = SystemClock.elapsedRealtime()
@@ -199,12 +201,11 @@ class OverlayService : Service() {
             } catch (t: Throwable) {
                 errMsg = "trigErr: ${t.javaClass.simpleName}"
             }
-            main.post { esp?.invalidate() }
         } catch (t: Throwable) {
             errMsg = "err: ${t.javaClass.simpleName}: ${t.message?.take(40)}"
             main.post { statusView?.text = "f=$dbgFrames b=$dbgBoxes taps=$dbgTaps $errMsg" }
         } finally {
-            img.close()
+            runCatching { img.close() }
         }
     }
 
@@ -224,6 +225,7 @@ class OverlayService : Service() {
     }
 
     private fun teardownDisplay() {
+        capturing = false
         reader?.setOnImageAvailableListener(null, null)
         reader?.close()
         reader = null
