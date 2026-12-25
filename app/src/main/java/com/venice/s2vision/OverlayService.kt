@@ -292,6 +292,13 @@ class OverlayService : Service() {
         if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
 
+    private fun fireTap(x: Float, y: Float) {
+        dbgTaps++
+        if (S2Accessibility.tap(x, y)) return
+        TouchAccessibility.instance?.tap(x, y)
+        main.post { statusView?.text = "f=$dbgFrames b=$dbgBoxes taps=$dbgTaps (fallback)" }
+    }
+
     private fun toggleMenu() {
         val cur = menu
         if (cur != null) {
