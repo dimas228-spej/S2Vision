@@ -151,17 +151,18 @@ class OverlayService : Service() {
 
             boxes = found.map { it to now }
             if (prefs.getBoolean("triggerOn", false) && found.isNotEmpty()) {
-                val cd = prefs.getInt("triggerCooldown", 80).toLong()
+                val cd = prefs.getInt("triggerCooldown", 120).toLong()
                 if (now - lastTap > cd) {
                     val cx = imgW / 2f
                     val cy = imgH / 2f
-                    val rad = prefs.getInt("triggerRadius", 120).toFloat()
-                    val fx = imgW * prefs.getInt("fireX", 22) / 100f
+                    val rad = prefs.getInt("triggerRadius", 300).toFloat()
+                    val fx = imgW * prefs.getInt("fireX", 27) / 100f
                     val fy = imgH * prefs.getInt("fireY", 22) / 100f
                     for (b in found) {
                         val dx = b.cx - cx
                         val dy = b.cy - cy
                         if (dx * dx + dy * dy <= rad * rad) {
+                            android.util.Log.d("S2V", "TRIGGER tap at ${fx.toInt()},${fy.toInt()} box=${b.cx.toInt()},${b.cy.toInt()}")
                             S2Accessibility.tap(fx, fy)
                             lastTap = now
                             break
@@ -235,6 +236,7 @@ class OverlayService : Service() {
     private fun addEsp() {
         if (esp != null) return
         val v = EspView(this)
+        v.visibility = View.GONE
         v.imgW = imgW
         v.imgH = imgH
         v.thickness = prefs.getInt("thick", 3).toFloat()
@@ -314,7 +316,7 @@ class OverlayService : Service() {
             setPadding(0, 0, 0, 14)
         })
 
-        box.addView(toggle("ESP", "espOn", true) { on ->
+        box.addView(toggle("ESP (рамки)", "espOn", false) { on ->
             esp?.visibility = if (on) View.VISIBLE else View.GONE
         })
         box.addView(toggle("Линии до центра", "lines", true) { on ->
@@ -351,10 +353,10 @@ class OverlayService : Service() {
         })
 
         box.addView(toggle("Триггер", "triggerOn", false) { })
-        box.addView(slider("Огонь X%", "fireX", 0, 100, 22) { })
+        box.addView(slider("Огонь X%", "fireX", 0, 100, 27) { })
         box.addView(slider("Огонь Y%", "fireY", 0, 100, 22) { })
-        box.addView(slider("Радиус цели", "triggerRadius", 20, 300, 120) { })
-        box.addView(slider("Кулдаун мс", "triggerCooldown", 20, 300, 80) { })
+        box.addView(slider("Радиус цели", "triggerRadius", 20, 500, 300) { })
+        box.addView(slider("Кулдаун мс", "triggerCooldown", 20, 300, 120) { })
 
         box.addView(TextView(this).apply {
             text = "Скрыть"
