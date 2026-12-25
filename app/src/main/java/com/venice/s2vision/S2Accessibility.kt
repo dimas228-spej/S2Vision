@@ -34,8 +34,8 @@ class S2Accessibility : AccessibilityService() {
             return flat.split(':').any { it.substringBefore('/') == ctx.packageName }
         }
 
-        fun tap(x: Float, y: Float) {
-            val s = inst ?: return
+        fun tap(x: Float, y: Float): Boolean {
+            val s = inst ?: return false
             main.post {
                 val path = Path().apply { moveTo(x, y) }
                 val g = GestureDescription.Builder()
@@ -52,6 +52,7 @@ class S2Accessibility : AccessibilityService() {
                 runCatching { s.dispatchGesture(g, cb, null) }
                     .onFailure { android.util.Log.d("S2V", "tap ERR: $it") }
             }
+            return true
         }
     }
 

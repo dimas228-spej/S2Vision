@@ -63,6 +63,10 @@ class OverlayService : Service() {
     private var lastFrame = 0L
     private var lastTap = 0L
     private var lastDiag = 0L
+    private var statusView: TextView? = null
+    private var dbgFrames = 0L
+    private var dbgBoxes = 0
+    private var dbgTaps = 0
     private var frames = 0L
     private var boxes: List<Pair<Vision.Box, Long>> = emptyList()
 
@@ -151,6 +155,11 @@ class OverlayService : Service() {
             frames++
 
             boxes = found.map { it to now }
+            dbgFrames = frames
+            dbgBoxes = found.size
+            main.post {
+                statusView?.text = "f=$dbgFrames b=$dbgBoxes taps=$dbgTaps img=${imgW}x${imgH}"
+            }
             if (now - lastDiag > 1000) {
                 lastDiag = now
                 android.util.Log.d("S2V", "frame boxes=${found.size} img=${imgW}x${imgH}")
@@ -168,7 +177,7 @@ class OverlayService : Service() {
                         val dy = b.cy - cy
                         if (dx * dx + dy * dy <= rad * rad) {
                             android.util.Log.d("S2V", "TRIGGER tap at ${fx.toInt()},${fy.toInt()} box=${b.cx.toInt()},${b.cy.toInt()} bbox=${b.l.toInt()}-${b.r.toInt()}")
-                            S2Accessibility.tap(fx, fy)
+                            fireTap(fx, fy)
                             lastTap = now
                             break
                         }
@@ -319,6 +328,27 @@ class OverlayService : Service() {
             setTextColor(0xFF38E0A0.toInt())
             textSize = 16f
             setPadding(0, 0, 0, 14)
+        })
+
+        val st = TextView(this).apply {
+            text = "f=$dbgFrames b=$dbgBoxes taps=$dbgTaps"
+            setTextColor(0xFFB8C4C0.toInt())
+            textSize = 12f
+        }
+        statusView = st
+        box.addView(st)
+
+        box.addView(TextView(this).apply {
+            text = "ТЕСТ ТАП через 3с"
+            setTextColor(0xFFFFD24A.toInt())
+            textSize = 14f
+            setPadding(0, 10, 0, 10)
+            setOnClickListener {
+                toggleMenu()
+                val fx = imgW * prefs.getInt("fireX", 27) / 100f
+                val fy = imgH * prefs.getInt("fireY", 22) / 100f
+                main.postDelayed({ fireTap(fx, fy) }, 3000)
+            }
         })
 
         box.addView(toggle("ESP (рамки)", "espOn", true) { on ->
