@@ -3,6 +3,7 @@ package com.venice.s2vision
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
+import android.accessibilityservice.AccessibilityService.GestureResultCallback
 import android.content.Context
 import android.content.Intent
 import android.graphics.Path
@@ -36,25 +37,51 @@ class S2Accessibility : AccessibilityService() {
 
         fun tap(x: Float, y: Float): Boolean {
             val s = inst ?: return false
-            main.post {
+            return try {
                 val path = Path().apply { moveTo(x, y) }
                 val g = GestureDescription.Builder()
                     .addStroke(GestureDescription.StrokeDescription(path, 0, 40))
                     .build()
-                val cb = object : AccessibilityService.GestureResultCallback() {
-                    override fun onCompleted(d: GestureDescription?) {
-                        android.util.Log.d("S2V", "tap OK ${x.toInt()},${y.toInt()}")
-                    }
-                    override fun onCancelled(d: GestureDescription?) {
-                        android.util.Log.d("S2V", "tap CANCELLED")
-                    }
-                }
-                runCatching { s.dispatchGesture(g, cb, null) }
-                    .onFailure { android.util.Log.d("S2V", "tap ERR: $it") }
-            }
-            return true
+                s.dispatchGesture(g, null, null)
+                true
+            } catch (t: Throwable) { false }
         }
-    }
+
+        @Volatile private var holdActive = false
+        @Volatile private var holdStroke: GestureDescription.StrokeDescription? = null
+        @Volatile private var holdX = 0f
+        @Volatile private var holdY = 0f
+
+        fun holdStart(x: Float, y: Float) {
+            val s = inst ?: return
+            if (holdActive) return
+            holdActive = true
+            holdX = x; holdY = y
+            try {
+                val path = Path().apply { moveTo(x, y) }
+                val stroke = GestureDescription.StrokeDescription(path, 0, 40, true)
+                holdStroke = stroke
+                val g = GestureDescription.Builder().addStroke(stroke).build()
+                s.dispatchGesture(g, object : GestureResultCallback() {
+                    override fun onCancelled(d: GestureDescription?) { holdStroke = null; holdActive = false }
+                }, null)
+            } catch (t: Throwable) { holdActive = false; holdStroke = null }
+        }
+
+        fun holdStop() {
+            val s = inst ?: return
+            if (!holdActive) return
+            val stroke = holdStroke
+            holdActive = false
+            holdStroke = null
+            if (stroke == null) return
+            try {
+                val path = Path().apply { moveTo(holdX, holdY) }
+                val next = stroke.continueStroke(path, 0, 1, false)
+                val g = GestureDescription.Builder().addStroke(next).build()
+                s.dispatchGesture(g, null, null)
+            } catch (t: Throwable) {}
+        }
 
     override fun onServiceConnected() {
         super.onServiceConnected()

@@ -67,6 +67,8 @@ class OverlayService : Service() {
     @Volatile private var capturing = false
     private var lastTap = 0L
     private var lastDiag = 0L
+    private var prevInRadius = false
+    private var holdActive = false
     private var statusView: TextView? = null
     private var dbgFrames = 0L
     private var dbgBoxes = 0
@@ -158,7 +160,7 @@ class OverlayService : Service() {
         val img = runCatching { r.acquireLatestImage() }.getOrNull() ?: return
         try {
             val now = SystemClock.elapsedRealtime()
-            if (now - lastFrame < prefs.getInt("interval", 60)) return
+            if (now - lastFrame < prefs.getInt("interval", 30)) return
             lastFrame = now
 
             frames++
@@ -181,27 +183,32 @@ class OverlayService : Service() {
                 android.util.Log.d("S2V", "frame boxes=${found.size} img=${imgW}x${imgH}")
             }
             try {
-                if (prefs.getBoolean("triggerOn", false) && found.isNotEmpty()) {
-                    val cd = prefs.getInt("triggerCooldown", 120).toLong()
-                    if (now - lastTap > cd) {
-                        val cx = imgW / 2f
-                        val cy = imgH / 2f
-                        val rad = prefs.getInt("triggerRadius", 300).toFloat()
-                        val fx = imgW * prefs.getInt("fireX", 27) / 100f
-                        val fy = imgH * prefs.getInt("fireY", 22) / 100f
-                        for (b in found) {
-                            val dx = b.cx - cx
-                            val dy = b.cy - cy
-                            if (dx * dx + dy * dy <= rad * rad) {
-                                android.util.Log.d("S2V", "TRIGGER tap at ${fx.toInt()},${fy.toInt()} box=${b.cx.toInt()},${b.cy.toInt()} bbox=${b.l.toInt()}-${b.r.toInt()}")
-                                fireTap(fx, fy)
-                                lastTap = now
-                                break
-                            }
-                        }
-                    }
+                val cx = imgW / 2f
+                val cy = imgH / 2f
+                val rad = prefs.getInt("triggerRadius", 80).toFloat()
+                val fx = imgW * prefs.getInt("fireX", 27) / 100f
+                val fy = imgH * prefs.getInt("fireY", 22) / 100f
+                var inRadius = false
+                for (b in found) {
+                    val dx = b.cx - cx
+                    val dy = b.cy - cy
+                    if (dx * dx + dy * dy <= rad * rad) { inRadius = true; break }
                 }
-            } catch (t: Throwable) {
+                val trigOn = prefs.getBoolean("triggerOn", false)
+                val autoFire = prefs.getBoolean("autoFire", false)
+                if (trigOn) {
+                    if (autoFire) {
+                        if (inRadius && !holdActive) { S2Accessibility.holdStart(fx, fy); holdActive = true }
+                        else if (!inRadius && holdActive) { S2Accessibility.holdStop(); holdActive = false }
+                    } else {
+                        if (inRadius && !prevInRadius) { fireTap(fx, fy) }
+                    }
+                    prevInRadius = inRadius
+                } else {
+                    if (holdActive) { S2Accessibility.holdStop(); holdActive = false }
+                    prevInRadius = false
+                }
+            } catch (t: Throwable) { errMsg = "trigErr: ${t.javaClass.simpleName}" } catch (t: Throwable) {
                 errMsg = "trigErr: ${t.javaClass.simpleName}"
             }
         } catch (t: Throwable) {
@@ -405,46 +412,11 @@ class OverlayService : Service() {
             }
         })
 
-        box.addView(toggle("ESP (рамки)", "espOn", true) { on ->
-            esp?.visibility = if (on) View.VISIBLE else View.GONE
-        })
-        box.addView(toggle("Линии до центра", "lines", true) { on ->
-            esp?.lines = on
-            esp?.invalidate()
-        })
-        box.addView(slider("Толщина", "thick", 1, 10, 3) { v ->
-            esp?.thickness = v.toFloat()
-            esp?.invalidate()
-        })
-        box.addView(slider("Мин. площадь", "minArea", 100, 5000, 400) { })
-        box.addView(slider("H max", "hMax", 1, 180, 25) { })
-        box.addView(slider("H min", "hMin", 0, 180, 5) { })
-        box.addView(slider("S min", "sMin", 0, 255, 120) { })
-        box.addView(slider("V min", "vMin", 0, 255, 80) { })
-        box.addView(TextView(this).apply {
-            text = "Пресет: T (оранж)"
-            setTextColor(0xFF38E0A0.toInt())
-            textSize = 13f
-            setPadding(0, 8, 0, 0)
-            setOnClickListener {
-                prefs.edit().putInt("hMin", 5).putInt("hMax", 25)
-                    .putInt("sMin", 120).putInt("vMin", 80).apply()
-            }
-        })
-        box.addView(TextView(this).apply {
-            text = "Пресет: CT (синий)"
-            setTextColor(0xFF38E0A0.toInt())
-            textSize = 13f
-            setOnClickListener {
-                prefs.edit().putInt("hMin", 90).putInt("hMax", 130)
-                    .putInt("sMin", 100).putInt("vMin", 60).apply()
-            }
-        })
-
         box.addView(toggle("Триггер", "triggerOn", false) { })
+        box.addView(toggle("Автоогонь (удержание)", "autoFire", false) { })
         box.addView(slider("Огонь X%", "fireX", 0, 100, 27) { })
         box.addView(slider("Огонь Y%", "fireY", 0, 100, 22) { })
-        box.addView(slider("Радиус цели", "triggerRadius", 20, 500, 300) { })
+        box.addView(slider("Радиус цели", "triggerRadius", 20, 300, 80) { })
         box.addView(slider("Кулдаун мс", "triggerCooldown", 20, 300, 120) { })
 
         box.addView(TextView(this).apply {
