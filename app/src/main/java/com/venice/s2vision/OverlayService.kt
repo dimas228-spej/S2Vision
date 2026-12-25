@@ -92,8 +92,9 @@ class OverlayService : Service() {
         else
             @Suppress("DEPRECATION") intent?.getParcelableExtra(EXTRA_DATA)
 
-        if (projection == null && rc != -1 && data != null) startCapture(rc, data)
-        foreground()
+        val needProj = projection == null && rc != -1 && data != null
+        if (needProj) foregroundProj() else foreground()
+        if (needProj) startCapture(rc, data)
         return START_STICKY
     }
 
@@ -101,7 +102,8 @@ class OverlayService : Service() {
 
     private fun startCapture(rc: Int, data: Intent) {
         val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        val p = runCatching { mpm.getMediaProjection(rc, data) }.getOrNull() ?: return
+        val p = runCatching { mpm.getMediaProjection(rc, data) }.onFailure { android.util.Log.d("S2V", "getMP fail: $it") }.getOrNull() ?: return
+        android.util.Log.d("S2V", "projection OK")
         projection = p
         p.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() { stopCapture() }
@@ -221,6 +223,26 @@ class OverlayService : Service() {
     }
 
     // ---------- нотификация ----------
+
+    private fun foregroundProj() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            if (nm.getNotificationChannel(CH) == null) {
+                nm.createNotificationChannel(NotificationChannel(CH, "S2Vision", NotificationManager.IMPORTANCE_LOW))
+            }
+        }
+        val n = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CH) else Notification.Builder(this))
+            .setContentTitle("S2Vision")
+            .setContentText("Захват экрана")
+            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .setOngoing(true)
+            .build()
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        } else {
+            startForeground(NID, n)
+        }
+    }
 
     private fun foreground() {
         if (Build.VERSION.SDK_INT >= 26) {
